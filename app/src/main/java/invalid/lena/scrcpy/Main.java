@@ -27,6 +27,7 @@ import java.util.List;
 public final class Main extends Activity {
 
     private volatile Adb adb;
+    private LinearLayout ntfyList;
     private LinearLayout deviceList;
     private TextView     devicesEmpty;
     private Button       pairButton;
@@ -60,24 +61,30 @@ public final class Main extends Activity {
         Button quickConnect = findViewById(R.id.quick_connect);
         quickConnect.setOnClickListener(v -> {
             String text = quickAddress.getText().toString().trim();
-            if (!text.startsWith("[") && text.indexOf(':') < 0) text = text + ":5555";
-            Devices.Device parsed = Devices.parseAddress(text);
-            if (parsed == null) {
-                Toast.makeText(this, R.string.quick_bad_address, Toast.LENGTH_LONG).show();
+            if (text.isEmpty()) {
+                // Nothing typed: use the first ntfy source.
+                List<String> sources = NtfySources.load(getApplicationContext());
+                if (sources.isEmpty()) {
+                    Toast.makeText(this, R.string.quick_bad_address, Toast.LENGTH_LONG).show();
+                } else {
+                    connectViaNtfy(sources.get(0));
+                }
                 return;
             }
-            Devices.Device target = new Devices.Device(parsed.host, parsed.port, true);
+            connectPlain(text);
+        });
+
+        EditText ntfyAddress = findViewById(R.id.ntfy_address);
+        ntfyList = findViewById(R.id.ntfy_list);
+        showNtfy();
+        findViewById(R.id.ntfy_add).setOnClickListener(v -> {
             try {
-                showDevices(Devices.upsert(getApplicationContext(), target));
-            } catch (Exception e) {
-                Log.e(e, "quick connect: save failed");
-                Toast.makeText(this, "could not save device list", Toast.LENGTH_LONG).show();
-                return;
+                NtfySources.add(getApplicationContext(), ntfyAddress.getText().toString());
+                ntfyAddress.setText("");
+                showNtfy();
+            } catch (IllegalArgumentException e) {
+                Toast.makeText(this, R.string.ntfy_bad, Toast.LENGTH_LONG).show();
             }
-            Intent i = new Intent(this, Mirror.class);
-            i.putExtra(Mirror.EXTRA_HOST, target.host);
-            i.putExtra(Mirror.EXTRA_PORT, target.port);
-            startActivity(i);
         });
 
         try {
@@ -132,6 +139,72 @@ public final class Main extends Activity {
             Toast.makeText(this, R.string.pairing, Toast.LENGTH_SHORT).show();
             new Thread(() -> pairAndSave(target, pairP, pc, pairButton), "pair").start();
         });
+    }
+
+    // LOCAL PATCH: save a target as a classic-ADB (plain) device and open it.
+    // "host" defaults to port 5555.
+    private void connectPlain(String text) {
+        if (!text.startsWith("[") && text.indexOf(':') < 0) text = text + ":5555";
+        Devices.Device parsed = Devices.parseAddress(text);
+        if (parsed == null) {
+            Toast.makeText(this, R.string.quick_bad_address, Toast.LENGTH_LONG).show();
+            return;
+        }
+        Devices.Device target = new Devices.Device(parsed.host, parsed.port, true);
+        try {
+            showDevices(Devices.upsert(getApplicationContext(), target));
+        } catch (Exception e) {
+            Log.e(e, "quick connect: save failed");
+            Toast.makeText(this, "could not save device list", Toast.LENGTH_LONG).show();
+            return;
+        }
+        Intent i = new Intent(this, Mirror.class);
+        i.putExtra(Mirror.EXTRA_HOST, target.host);
+        i.putExtra(Mirror.EXTRA_PORT, target.port);
+        startActivity(i);
+    }
+
+    // Read the newest local=<ip> from an ntfy topic, then connect on 5555.
+    private void connectViaNtfy(String source) {
+        Toast.makeText(this, R.string.ntfy_fetching, Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            try {
+                String ip = NtfySources.fetchIp(source);
+                Log.i("ntfy: %s -> %s", source, ip);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    connectPlain(ip + ":5555");
+                });
+            } catch (Exception e) {
+                Log.e(e, "ntfy: fetch failed");
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    Toast.makeText(this, "ntfy: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                });
+            }
+        }, "ntfy-fetch").start();
+    }
+
+    private void showNtfy() {
+        ntfyList.removeAllViews();
+        for (String src : NtfySources.load(getApplicationContext())) {
+            View row = getLayoutInflater().inflate(R.layout.device_row, ntfyList, false);
+            ((TextView) row.findViewById(R.id.device_label)).setText(src);
+            row.setOnClickListener(v -> connectViaNtfy(src));
+            row.setOnLongClickListener(v -> {
+                new AlertDialog.Builder(this)
+                        .setTitle(R.string.ntfy_remove)
+                        .setMessage(src)
+                        .setPositiveButton(android.R.string.ok, (dlg, w) -> {
+                            NtfySources.remove(getApplicationContext(), src);
+                            showNtfy();
+                        })
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show();
+                return true;
+            });
+            ntfyList.addView(row);
+        }
     }
 
     // Rebuild the saved-device rows. There is no adapter: the whole page

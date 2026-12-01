@@ -95,6 +95,52 @@
 
         </LinearLayout>
 
+        <!-- LOCAL PATCH: ntfy topics that publish the target IP (local=<ip>). -->
+        <LinearLayout
+            style="@style/Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/space_lg">
+
+            <TextView
+                style="@style/SectionHeader"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/ntfy_title"/>
+
+            <TextView
+                style="@style/Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/ntfy_help"/>
+
+            <LinearLayout
+                android:id="@+id/ntfy_list"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_xs"
+                android:orientation="vertical"/>
+
+            <EditText
+                android:id="@+id/ntfy_address"
+                style="@style/Field"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_sm"
+                android:hint="@string/ntfy_hint"
+                android:inputType="textUri"
+                android:importantForAutofill="no"/>
+
+            <Button
+                android:id="@+id/ntfy_add"
+                style="@style/Button.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_md"
+                android:text="@string/ntfy_add"/>
+
+        </LinearLayout>
+
         <!-- Pairing form. Each field is one value the target already
              prints, copied verbatim: the Wireless debugging screen shows
              the device address as a single "ip:port" string, and the
