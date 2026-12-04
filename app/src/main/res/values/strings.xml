@@ -36,12 +36,18 @@
     <string name="quick_hint">192.168.68.52 ou 192.168.68.52:5555</string>
     <string name="quick_connect">Conectar e salvar</string>
     <string name="ntfy_title">IP automático (ntfy)</string>
-    <string name="ntfy_help">Toque numa fonte para ler o último IP publicado (linha local=IP) e conectar na porta 5555. Segure para remover.</string>
+    <string name="ntfy_help">Toque numa fonte para ler o último IP publicado (linha local=IP) e conectar na porta 5555. Segure para renomear ou remover.</string>
     <string name="ntfy_hint">https://ntfy.sh/seu-topico (ou só o nome)</string>
     <string name="ntfy_add">Adicionar fonte ntfy</string>
     <string name="ntfy_bad">Endereço ntfy inválido. Use https://ntfy.sh/topico ou só o nome do tópico.</string>
     <string name="ntfy_fetching">Buscando o IP…</string>
     <string name="ntfy_remove">Remover fonte ntfy?</string>
+    <string name="ntfy_name_hint">Apelido (opcional), ex.: Homedroid</string>
+    <string name="ntfy_rename">Renomear</string>
+    <string name="ntfy_delete">Remover</string>
+    <string name="ntfy_rename_title">Apelido da fonte</string>
+    <string name="more_connections_closed">Outras conexões  ▾</string>
+    <string name="more_connections_open">Outras conexões  ▴</string>
     <string name="quick_bad_address">Digite o IP do alvo, por exemplo 192.168.68.52 (porta 5555 por padrão)</string>
     <string name="max_size">Max size (long edge, px)</string>
     <string name="max_size_original">Original</string>

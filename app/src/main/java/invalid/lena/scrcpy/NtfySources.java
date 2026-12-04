@@ -30,46 +30,94 @@ public final class NtfySources {
 
     private NtfySources() {}
 
-    public static synchronized List<String> load(Context ctx) {
-        List<String> out = new ArrayList<>();
+    // One ntfy topic plus an optional nickname chosen by the user.
+    public static final class Source {
+        public final String url;
+        public final String name;
+
+        Source(String url, String name) {
+            this.url = url;
+            this.name = name == null ? "" : name.trim();
+        }
+
+        public String label() {
+            return name.isEmpty() ? url : name;
+        }
+    }
+
+    public static synchronized List<Source> load(Context ctx) {
+        List<Source> out = new ArrayList<>();
         String raw = Settings.prefs(ctx).getString(KEY, null);
         if (raw == null) {
-            out.add(DEFAULT);
+            out.add(new Source(DEFAULT, ""));
             return out;
         }
         try {
             JSONArray a = new JSONArray(raw);
             for (int i = 0; i < a.length(); i++) {
-                String s = normalize(a.getString(i));
-                if (s != null && !out.contains(s)) out.add(s);
+                Object item = a.get(i);
+                String url;
+                String name = "";
+                if (item instanceof JSONObject) {          // current format
+                    url = normalize(((JSONObject) item).optString("url"));
+                    name = ((JSONObject) item).optString("name");
+                } else {                                     // older format: plain URL
+                    url = normalize(String.valueOf(item));
+                }
+                if (url != null && indexOf(out, url) < 0) out.add(new Source(url, name));
             }
         } catch (Exception e) {
             Log.w("ntfy: unreadable source list: %s", e);
             out.clear();
-            out.add(DEFAULT);
+            out.add(new Source(DEFAULT, ""));
         }
         return out;
     }
 
-    public static synchronized List<String> add(Context ctx, String input) {
-        String s = normalize(input);
-        if (s == null) throw new IllegalArgumentException("invalid ntfy address");
-        List<String> list = load(ctx);
-        if (!list.contains(s)) list.add(s);
+    public static synchronized List<Source> add(Context ctx, String input, String name) {
+        String url = normalize(input);
+        if (url == null) throw new IllegalArgumentException("invalid ntfy address");
+        List<Source> list = load(ctx);
+        int at = indexOf(list, url);
+        Source next = new Source(url, name);
+        if (at < 0) list.add(next);
+        else if (!next.name.isEmpty()) list.set(at, next);   // re-adding renames
         save(ctx, list);
         return list;
     }
 
-    public static synchronized List<String> remove(Context ctx, String source) {
-        List<String> list = load(ctx);
-        list.remove(source);
+    public static synchronized List<Source> rename(Context ctx, String url, String name) {
+        List<Source> list = load(ctx);
+        int at = indexOf(list, url);
+        if (at >= 0) list.set(at, new Source(url, name));
         save(ctx, list);
         return list;
     }
 
-    private static void save(Context ctx, List<String> list) {
+    public static synchronized List<Source> remove(Context ctx, String url) {
+        List<Source> list = load(ctx);
+        int at = indexOf(list, url);
+        if (at >= 0) list.remove(at);
+        save(ctx, list);
+        return list;
+    }
+
+    private static int indexOf(List<Source> list, String url) {
+        for (int i = 0; i < list.size(); i++) {
+            if (list.get(i).url.equals(url)) return i;
+        }
+        return -1;
+    }
+
+    private static void save(Context ctx, List<Source> list) {
         JSONArray a = new JSONArray();
-        for (String s : list) a.put(s);
+        try {
+            for (Source s : list) {
+                a.put(new JSONObject().put("url", s.url).put("name", s.name));
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
         Settings.prefs(ctx).edit().putString(KEY, a.toString()).apply();
     }
 

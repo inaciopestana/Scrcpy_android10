@@ -56,6 +56,85 @@
 
         </LinearLayout>
 
+        <!-- First card: ntfy topics that publish the target IP (local=<ip>). -->
+        <LinearLayout
+            style="@style/Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/space_lg">
+
+            <TextView
+                style="@style/SectionHeader"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/ntfy_title"/>
+
+            <TextView
+                style="@style/Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/ntfy_help"/>
+
+            <LinearLayout
+                android:id="@+id/ntfy_list"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_xs"
+                android:orientation="vertical"/>
+
+            <EditText
+                android:id="@+id/ntfy_name"
+                style="@style/Field"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_sm"
+                android:hint="@string/ntfy_name_hint"
+                android:inputType="textCapSentences"
+                android:maxLength="40"
+                android:importantForAutofill="no"/>
+
+            <EditText
+                android:id="@+id/ntfy_address"
+                style="@style/Field"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_sm"
+                android:hint="@string/ntfy_hint"
+                android:inputType="textUri"
+                android:importantForAutofill="no"/>
+
+            <Button
+                android:id="@+id/ntfy_add"
+                style="@style/Button.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_md"
+                android:text="@string/ntfy_add"/>
+
+        </LinearLayout>
+
+        <!-- Arrow that reveals the manual connection cards. -->
+        <TextView
+            android:id="@+id/more_toggle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="@dimen/touch_min"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="@dimen/space_sm"
+            android:text="@string/more_connections_closed"
+            android:textColor="@color/accent"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:foreground="?android:attr/selectableItemBackground"
+            android:layout_marginBottom="@dimen/space_sm"/>
+
+        <LinearLayout
+            android:id="@+id/more_container"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
         <!-- LOCAL PATCH: classic ADB over TCP (port 5555). No pairing. -->
         <LinearLayout
             style="@style/Card"
@@ -92,52 +171,6 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_lg"
                 android:text="@string/quick_connect"/>
-
-        </LinearLayout>
-
-        <!-- LOCAL PATCH: ntfy topics that publish the target IP (local=<ip>). -->
-        <LinearLayout
-            style="@style/Card"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="@dimen/space_lg">
-
-            <TextView
-                style="@style/SectionHeader"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/ntfy_title"/>
-
-            <TextView
-                style="@style/Caption"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/ntfy_help"/>
-
-            <LinearLayout
-                android:id="@+id/ntfy_list"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_xs"
-                android:orientation="vertical"/>
-
-            <EditText
-                android:id="@+id/ntfy_address"
-                style="@style/Field"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_sm"
-                android:hint="@string/ntfy_hint"
-                android:inputType="textUri"
-                android:importantForAutofill="no"/>
-
-            <Button
-                android:id="@+id/ntfy_add"
-                style="@style/Button.Primary"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_md"
-                android:text="@string/ntfy_add"/>
 
         </LinearLayout>
 
@@ -243,29 +276,7 @@
 
         </LinearLayout>
 
-        <TextView
-            style="@style/SectionHeader"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/saved_devices"/>
-
-        <LinearLayout
-            android:id="@+id/devices"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:divider="@color/stroke"
-            android:showDividers="middle"
-            android:dividerPadding="0dp"/>
-
-        <TextView
-            android:id="@+id/devices_empty"
-            style="@style/Note"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_horizontal"
-            android:paddingTop="@dimen/space_xl"
-            android:text="@string/no_devices_yet"/>
+        </LinearLayout>
 
     </LinearLayout>
 

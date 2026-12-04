@@ -13,23 +13,22 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.io.IOException;
 import java.util.List;
 
-// Pairing form + saved-device list.
+// Home screen.
 //
-// Layout: device address ("ip:port"), pair-port, pair-code + a single
-// "Pair and save" button. The address is the connect endpoint printed on
-// the target's Wireless debugging screen; pairing happens on a different,
-// short-lived port from the pairing dialog, against the same host. After a
-// successful pair() against the daemon, the row is appended to devices.json
-// with the *connect* port. Tapping a saved row launches the Mirror activity.
+// 1. ntfy sources (first card): each topic publishes the target's LAN IP as a
+//    "local=<ip>" line. Tap = read the newest IP and connect on port 5555.
+//    Every source can carry a nickname; long-press renames or removes it.
+// 2. "Outras conexões" (behind the arrow): manual ADB TCP (port 5555, no
+//    pairing) and Wireless-debugging pairing.
+//
+// The saved-device list was removed from the UI; Devices still keeps the
+// endpoints in devices.json because Mirror looks the target up there.
 public final class Main extends Activity {
 
     private volatile Adb adb;
     private LinearLayout ntfyList;
-    private LinearLayout deviceList;
-    private TextView     devicesEmpty;
     private Button       pairButton;
 
     @Override
@@ -49,21 +48,45 @@ public final class Main extends Activity {
         EditText pairCode    = findViewById(R.id.pair_code);
         pairButton           = findViewById(R.id.pair);
         View settingsBtn     = findViewById(R.id.settings);
-        deviceList  = findViewById(R.id.devices);
-        devicesEmpty = findViewById(R.id.devices_empty);
 
         settingsBtn.setOnClickListener(v -> startActivity(
                 new Intent(this, SettingsActivity.class)));
 
-        // LOCAL PATCH: classic ADB over TCP. Saves the target as a "plain"
-        // device (no TLS, no pairing) and opens it right away.
+        // ---- ntfy sources -------------------------------------------------
+        EditText ntfyName    = findViewById(R.id.ntfy_name);
+        EditText ntfyAddress = findViewById(R.id.ntfy_address);
+        ntfyList = findViewById(R.id.ntfy_list);
+        showNtfy();
+        findViewById(R.id.ntfy_add).setOnClickListener(v -> {
+            try {
+                NtfySources.add(getApplicationContext(),
+                        ntfyAddress.getText().toString(), ntfyName.getText().toString());
+                ntfyAddress.setText("");
+                ntfyName.setText("");
+                showNtfy();
+            } catch (IllegalArgumentException e) {
+                Toast.makeText(this, R.string.ntfy_bad, Toast.LENGTH_LONG).show();
+            }
+        });
+
+        // ---- arrow that reveals the manual cards ---------------------------
+        TextView moreToggle = findViewById(R.id.more_toggle);
+        View moreContainer  = findViewById(R.id.more_container);
+        moreToggle.setOnClickListener(v -> {
+            boolean open = moreContainer.getVisibility() != View.VISIBLE;
+            moreContainer.setVisibility(open ? View.VISIBLE : View.GONE);
+            moreToggle.setText(open ? R.string.more_connections_open
+                                    : R.string.more_connections_closed);
+        });
+
+        // ---- ADB over TCP (port 5555) ---------------------------------------
         EditText quickAddress = findViewById(R.id.quick_address);
         Button quickConnect = findViewById(R.id.quick_connect);
         quickConnect.setOnClickListener(v -> {
             String text = quickAddress.getText().toString().trim();
             if (text.isEmpty()) {
                 // Nothing typed: use the first ntfy source.
-                List<String> sources = NtfySources.load(getApplicationContext());
+                List<NtfySources.Source> sources = NtfySources.load(getApplicationContext());
                 if (sources.isEmpty()) {
                     Toast.makeText(this, R.string.quick_bad_address, Toast.LENGTH_LONG).show();
                 } else {
@@ -74,27 +97,7 @@ public final class Main extends Activity {
             connectPlain(text);
         });
 
-        EditText ntfyAddress = findViewById(R.id.ntfy_address);
-        ntfyList = findViewById(R.id.ntfy_list);
-        showNtfy();
-        findViewById(R.id.ntfy_add).setOnClickListener(v -> {
-            try {
-                NtfySources.add(getApplicationContext(), ntfyAddress.getText().toString());
-                ntfyAddress.setText("");
-                showNtfy();
-            } catch (IllegalArgumentException e) {
-                Toast.makeText(this, R.string.ntfy_bad, Toast.LENGTH_LONG).show();
-            }
-        });
-
-        try {
-            showDevices(Devices.load(this));
-        } catch (IOException e) {
-            Log.e(e, "devices: load failed");
-            showDevices(java.util.Collections.emptyList());
-            Toast.makeText(this, R.string.device_list_unreadable, Toast.LENGTH_LONG).show();
-        }
-
+        // ---- Wireless debugging pairing -------------------------------------
         // RSA keygen on first launch can take 1-3 s; never on the UI thread.
         pairButton.setEnabled(false);
         new Thread(() -> {
@@ -141,7 +144,14 @@ public final class Main extends Activity {
         });
     }
 
-    // LOCAL PATCH: save a target as a classic-ADB (plain) device and open it.
+    private void openMirror(Devices.Device target) {
+        Intent i = new Intent(this, Mirror.class);
+        i.putExtra(Mirror.EXTRA_HOST, target.host);
+        i.putExtra(Mirror.EXTRA_PORT, target.port);
+        startActivity(i);
+    }
+
+    // Save a target as a classic-ADB (plain) device and open it.
     // "host" defaults to port 5555.
     private void connectPlain(String text) {
         if (!text.startsWith("[") && text.indexOf(':') < 0) text = text + ":5555";
@@ -152,25 +162,23 @@ public final class Main extends Activity {
         }
         Devices.Device target = new Devices.Device(parsed.host, parsed.port, true);
         try {
-            showDevices(Devices.upsert(getApplicationContext(), target));
+            Devices.upsert(getApplicationContext(), target);
         } catch (Exception e) {
             Log.e(e, "quick connect: save failed");
             Toast.makeText(this, "could not save device list", Toast.LENGTH_LONG).show();
             return;
         }
-        Intent i = new Intent(this, Mirror.class);
-        i.putExtra(Mirror.EXTRA_HOST, target.host);
-        i.putExtra(Mirror.EXTRA_PORT, target.port);
-        startActivity(i);
+        openMirror(target);
     }
 
     // Read the newest local=<ip> from an ntfy topic, then connect on 5555.
-    private void connectViaNtfy(String source) {
-        Toast.makeText(this, R.string.ntfy_fetching, Toast.LENGTH_SHORT).show();
+    private void connectViaNtfy(NtfySources.Source source) {
+        Toast.makeText(this, getString(R.string.ntfy_fetching) + " " + source.label(),
+                Toast.LENGTH_SHORT).show();
         new Thread(() -> {
             try {
-                String ip = NtfySources.fetchIp(source);
-                Log.i("ntfy: %s -> %s", source, ip);
+                String ip = NtfySources.fetchIp(source.url);
+                Log.i("ntfy: %s -> %s", source.url, ip);
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
                     connectPlain(ip + ":5555");
@@ -179,7 +187,8 @@ public final class Main extends Activity {
                 Log.e(e, "ntfy: fetch failed");
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
-                    Toast.makeText(this, "ntfy: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, source.label() + ": " + e.getMessage(),
+                            Toast.LENGTH_LONG).show();
                 });
             }
         }, "ntfy-fetch").start();
@@ -187,60 +196,57 @@ public final class Main extends Activity {
 
     private void showNtfy() {
         ntfyList.removeAllViews();
-        for (String src : NtfySources.load(getApplicationContext())) {
-            View row = getLayoutInflater().inflate(R.layout.device_row, ntfyList, false);
-            ((TextView) row.findViewById(R.id.device_label)).setText(src);
+        for (NtfySources.Source src : NtfySources.load(getApplicationContext())) {
+            View row = getLayoutInflater().inflate(R.layout.ntfy_row, ntfyList, false);
+            ((TextView) row.findViewById(R.id.ntfy_row_name)).setText(src.label());
+            TextView url = row.findViewById(R.id.ntfy_row_url);
+            if (src.name.isEmpty()) {
+                url.setVisibility(View.GONE);
+            } else {
+                url.setText(src.url);
+            }
             row.setOnClickListener(v -> connectViaNtfy(src));
-            row.setOnLongClickListener(v -> {
-                new AlertDialog.Builder(this)
-                        .setTitle(R.string.ntfy_remove)
-                        .setMessage(src)
-                        .setPositiveButton(android.R.string.ok, (dlg, w) -> {
-                            NtfySources.remove(getApplicationContext(), src);
-                            showNtfy();
-                        })
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .show();
-                return true;
-            });
+            row.setOnLongClickListener(v -> { sourceMenu(src); return true; });
             ntfyList.addView(row);
         }
     }
 
-    // Rebuild the saved-device rows. There is no adapter: the whole page
-    // is one ScrollView, a ListView cannot measure itself inside one, and
-    // a handful of rows does not need recycling.
-    private void showDevices(List<Devices.Device> devices) {
-        deviceList.removeAllViews();
-        devicesEmpty.setVisibility(devices.isEmpty() ? View.VISIBLE : View.GONE);
-        for (Devices.Device d : devices) {
-            View row = getLayoutInflater().inflate(R.layout.device_row, deviceList, false);
-            ((TextView) row.findViewById(R.id.device_label)).setText(d.toString());
-            row.setOnClickListener(v -> {
-                Log.i("connect tap: %s", d);
-                Intent i = new Intent(this, Mirror.class);
-                i.putExtra(Mirror.EXTRA_HOST, d.host);
-                i.putExtra(Mirror.EXTRA_PORT, d.port);
-                startActivity(i);
-            });
-            row.setOnLongClickListener(v -> { confirmForget(d); return true; });
-            deviceList.addView(row);
-        }
+    private void sourceMenu(NtfySources.Source src) {
+        new AlertDialog.Builder(this)
+                .setTitle(src.label())
+                .setItems(new CharSequence[] {
+                        getString(R.string.ntfy_rename),
+                        getString(R.string.ntfy_delete)}, (dlg, which) -> {
+                    if (which == 0) renameSource(src); else confirmRemove(src);
+                })
+                .show();
     }
 
-    private void confirmForget(Devices.Device d) {
+    private void renameSource(NtfySources.Source src) {
+        EditText input = new EditText(this);
+        input.setText(src.name);
+        input.setSelectAllOnFocus(true);
+        input.setSingleLine(true);
+        input.setHint(R.string.ntfy_name_hint);
         new AlertDialog.Builder(this)
-                .setTitle(R.string.forget_device)
-                .setMessage(d.toString())
+                .setTitle(R.string.ntfy_rename_title)
+                .setView(input)
                 .setPositiveButton(android.R.string.ok, (dlg, w) -> {
-                    Log.i("forget device: %s", d);
-                    try {
-                        showDevices(Devices.remove(this, d));
-                    } catch (Exception e) {
-                        Log.e(e, "forget device: save failed");
-                        Toast.makeText(this, "could not save device list",
-                                Toast.LENGTH_LONG).show();
-                    }
+                    NtfySources.rename(getApplicationContext(), src.url,
+                            input.getText().toString());
+                    showNtfy();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void confirmRemove(NtfySources.Source src) {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.ntfy_remove)
+                .setMessage(src.label())
+                .setPositiveButton(android.R.string.ok, (dlg, w) -> {
+                    NtfySources.remove(getApplicationContext(), src.url);
+                    showNtfy();
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
@@ -251,12 +257,13 @@ public final class Main extends Activity {
             Log.i("pair: %s:%d", target.host, pairPort);
             adb.pairDevice(target.host, pairPort, code);
             Log.i("pair ok host=%s pair_port=%d", target.host, pairPort);
-            List<Devices.Device> updated = Devices.upsert(getApplicationContext(), target);
+            Devices.upsert(getApplicationContext(), target);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
-                showDevices(updated);
                 Toast.makeText(this, "paired and saved", Toast.LENGTH_SHORT).show();
                 btn.setEnabled(true);
+                // No saved-device list any more: open the session right away.
+                openMirror(target);
             });
         } catch (Exception e) {
             Log.e(e, "pair failed");
