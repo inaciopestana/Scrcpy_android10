@@ -57,6 +57,17 @@ public final class Main extends Activity {
         EditText ntfyAddress = findViewById(R.id.ntfy_address);
         ntfyList = findViewById(R.id.ntfy_list);
         showNtfy();
+
+        // The add form stays hidden until the + in the card header is tapped.
+        View ntfyForm = findViewById(R.id.ntfy_form);
+        android.widget.ImageButton ntfyToggle = findViewById(R.id.ntfy_form_toggle);
+        ntfyToggle.setOnClickListener(v -> {
+            boolean open = ntfyForm.getVisibility() != View.VISIBLE;
+            ntfyForm.setVisibility(open ? View.VISIBLE : View.GONE);
+            ntfyToggle.setImageResource(open ? R.drawable.ic_close : R.drawable.ic_add);
+            if (open) ntfyName.requestFocus();
+        });
+
         findViewById(R.id.ntfy_add).setOnClickListener(v -> {
             try {
                 NtfySources.add(getApplicationContext(),
@@ -64,6 +75,8 @@ public final class Main extends Activity {
                 ntfyAddress.setText("");
                 ntfyName.setText("");
                 showNtfy();
+                ntfyForm.setVisibility(View.GONE);
+                ntfyToggle.setImageResource(R.drawable.ic_add);
             } catch (IllegalArgumentException e) {
                 Toast.makeText(this, R.string.ntfy_bad, Toast.LENGTH_LONG).show();
             }
