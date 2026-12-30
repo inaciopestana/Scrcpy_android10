@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -17,6 +17,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Provide sha256sum (not on every macOS image)
+        run: |
+          if ! command -v sha256sum >/dev/null; then
+            mkdir -p "$RUNNER_TEMP/bin"
+            printf '#!/bin/sh\nexec shasum -a 256 "$@"\n' > "$RUNNER_TEMP/bin/sha256sum"
+            chmod +x "$RUNNER_TEMP/bin/sha256sum"
+            echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          fi
 
       - name: Install SDK packages
         run: |
@@ -47,7 +56,7 @@ jobs:
           path: dist/scrcpy-plain5555-debug.apk
 
       - name: Publish release asset
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/build-macos'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
