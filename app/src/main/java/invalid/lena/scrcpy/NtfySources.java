@@ -17,8 +17,11 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-// LOCAL PATCH: list of ntfy topics that publish the target's LAN IP as a
-// "local=<ip>" line. Tapping one reads the newest such line and connects.
+// LOCAL PATCH: list of connection sources shown on the home screen. A source
+// is either an ntfy topic that publishes the target's LAN IP as a
+// "local=<ip>" line (tap = read the newest line, then connect), or a fixed
+// IP address ("192.168.68.52:5555", port optional) that is connected to
+// directly. Both can carry a nickname.
 public final class NtfySources {
 
     public static final String DEFAULT = "https://ntfy.sh/8f2a91c4e7b603d5a12f48bc";
@@ -42,6 +45,11 @@ public final class NtfySources {
 
         public String label() {
             return name.isEmpty() ? url : name;
+        }
+
+        // A fixed address ("host:port") as opposed to an ntfy topic URL.
+        public boolean isFixed() {
+            return !url.startsWith("https://");
         }
     }
 
@@ -76,7 +84,7 @@ public final class NtfySources {
 
     public static synchronized List<Source> add(Context ctx, String input, String name) {
         String url = normalize(input);
-        if (url == null) throw new IllegalArgumentException("invalid ntfy address");
+        if (url == null) throw new IllegalArgumentException("invalid ntfy address or IP");
         List<Source> list = load(ctx);
         int at = indexOf(list, url);
         Source next = new Source(url, name);
@@ -121,13 +129,50 @@ public final class NtfySources {
         Settings.prefs(ctx).edit().putString(KEY, a.toString()).apply();
     }
 
-    // Accepts a full URL (https://ntfy.sh/topic, also a self-hosted server)
-    // or a bare topic name (-> https://ntfy.sh/<topic>). Returns the base
-    // topic URL, or null when it is not usable.
+    private static final Pattern IPV4 =
+            Pattern.compile("(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})");
+
+    // A fixed IP, as "host:port" (IPv6 bracketed). Accepts "192.168.68.52",
+    // "192.168.68.52:5555", "fe80::1" and "[fe80::1]:5555"; the port defaults
+    // to 5555. Host names are not accepted here: a bare word is an ntfy
+    // topic. Returns null when the input is not an IP literal.
+    static String normalizeFixed(String s) {
+        String t = s;
+        if (!t.startsWith("[")) {
+            int first = t.indexOf(':');
+            if (first >= 0 && first != t.lastIndexOf(':')) {
+                t = "[" + t + "]:5555";              // bare IPv6, no port
+            } else if (first < 0) {
+                t = t + ":5555";                      // bare IPv4
+            }
+        } else if (t.indexOf("]:") < 0) {
+            if (!t.endsWith("]")) return null;
+            t = t + ":5555";                          // "[v6]" without a port
+        }
+        Devices.Device d = Devices.parseAddress(t);
+        if (d == null) return null;
+        if (d.host.indexOf(':') >= 0) {
+            if (!d.host.matches("[0-9a-fA-F:.]+")) return null;
+        } else {
+            Matcher m = IPV4.matcher(d.host);
+            if (!m.matches()) return null;
+            for (int i = 1; i <= 4; i++) {
+                if (Integer.parseInt(m.group(i)) > 255) return null;
+            }
+        }
+        return d.toString();
+    }
+
+    // Accepts a fixed IP (see normalizeFixed), a full ntfy URL
+    // (https://ntfy.sh/topic, also a self-hosted server) or a bare topic
+    // name (-> https://ntfy.sh/<topic>). Returns the canonical key of the
+    // source, or null when it is not usable.
     public static String normalize(String input) {
         if (input == null) return null;
         String s = input.trim();
         if (s.isEmpty() || s.length() > 300) return null;
+        String fixed = normalizeFixed(s);
+        if (fixed != null) return fixed;
         if (s.indexOf("://") < 0) {
             return s.matches("[A-Za-z0-9_-]{1,64}") ? "https://ntfy.sh/" + s : null;
         }

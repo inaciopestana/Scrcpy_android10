@@ -17,8 +17,9 @@ import java.util.List;
 
 // Home screen.
 //
-// 1. ntfy sources (first card): each topic publishes the target's LAN IP as a
-//    "local=<ip>" line. Tap = read the newest IP and connect on port 5555.
+// 1. Sources (first card): either an ntfy topic, which publishes the target's
+//    LAN IP as a "local=<ip>" line (tap = read the newest IP and connect on
+//    port 5555), or a fixed IP (tap = connect straight to it).
 //    Every source can carry a nickname; long-press renames or removes it.
 // 2. "Outras conexões" (behind the arrow): manual ADB TCP (port 5555, no
 //    pairing) and Wireless-debugging pairing.
@@ -98,12 +99,12 @@ public final class Main extends Activity {
         quickConnect.setOnClickListener(v -> {
             String text = quickAddress.getText().toString().trim();
             if (text.isEmpty()) {
-                // Nothing typed: use the first ntfy source.
+                // Nothing typed: use the first source.
                 List<NtfySources.Source> sources = NtfySources.load(getApplicationContext());
                 if (sources.isEmpty()) {
                     Toast.makeText(this, R.string.quick_bad_address, Toast.LENGTH_LONG).show();
                 } else {
-                    connectViaNtfy(sources.get(0));
+                    connectSource(sources.get(0));
                 }
                 return;
             }
@@ -184,6 +185,12 @@ public final class Main extends Activity {
         openMirror(target);
     }
 
+    // Fixed IP: connect straight away. ntfy topic: look the IP up first.
+    private void connectSource(NtfySources.Source source) {
+        if (source.isFixed()) connectPlain(source.url);
+        else connectViaNtfy(source);
+    }
+
     // Read the newest local=<ip> from an ntfy topic, then connect on 5555.
     private void connectViaNtfy(NtfySources.Source source) {
         Toast.makeText(this, getString(R.string.ntfy_fetching) + " " + source.label(),
@@ -218,7 +225,7 @@ public final class Main extends Activity {
             } else {
                 url.setText(src.url);
             }
-            row.setOnClickListener(v -> connectViaNtfy(src));
+            row.setOnClickListener(v -> connectSource(src));
             row.setOnLongClickListener(v -> { sourceMenu(src); return true; });
             ntfyList.addView(row);
         }

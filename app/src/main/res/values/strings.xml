@@ -35,13 +35,13 @@
     <string name="quick_help">Sem pareamento e sem Depuração sem fio. No alvo o adbd precisa estar escutando em TCP (porta 5555). Na primeira vez o alvo pode pedir para autorizar esta chave.</string>
     <string name="quick_hint">192.168.68.52 ou 192.168.68.52:5555</string>
     <string name="quick_connect">Conectar e salvar</string>
-    <string name="ntfy_title">IP automático (ntfy)</string>
-    <string name="ntfy_help">Toque numa fonte para ler o último IP publicado (linha local=IP) e conectar na porta 5555. Segure para renomear ou remover.</string>
-    <string name="ntfy_hint">https://ntfy.sh/seu-topico (ou só o nome)</string>
-    <string name="ntfy_add">Adicionar fonte ntfy</string>
-    <string name="ntfy_bad">Endereço ntfy inválido. Use https://ntfy.sh/topico ou só o nome do tópico.</string>
+    <string name="ntfy_title">Conexão rápida (ntfy ou IP fixo)</string>
+    <string name="ntfy_help">Toque numa fonte para conectar: tópico ntfy lê o último IP publicado (linha local=IP); IP fixo conecta direto (porta 5555 se não informar outra). Segure para renomear ou remover.</string>
+    <string name="ntfy_hint">Tópico ntfy ou IP fixo (ex.: 192.168.68.52)</string>
+    <string name="ntfy_add">Adicionar</string>
+    <string name="ntfy_bad">Endereço inválido. Use um tópico ntfy (https://ntfy.sh/topico ou só o nome) ou um IP, como 192.168.68.52 ou 192.168.68.52:5555.</string>
     <string name="ntfy_fetching">Buscando o IP…</string>
-    <string name="ntfy_remove">Remover fonte ntfy?</string>
+    <string name="ntfy_remove">Remover esta fonte?</string>
     <string name="ntfy_name_hint">Apelido (opcional), ex.: Homedroid</string>
     <string name="ntfy_rename">Renomear</string>
     <string name="ntfy_delete">Remover</string>
